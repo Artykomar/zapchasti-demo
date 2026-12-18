@@ -1,0 +1,85 @@
+"use client";
+
+import Link from "next/link";
+import { Heart, ShoppingCart, Trash2 } from "lucide-react";
+import { formatPrice, getProductPath } from "@/src/data/catalog";
+import {
+  catalogStorageEventName,
+  catalogStorageKeys,
+  readStoredCatalogItems,
+  type StoredCatalogItem,
+  writeStoredCatalogItems
+} from "@/src/components/catalogStorage";
+import { useEffect, useState } from "react";
+
+const write = (key: string, items: StoredCatalogItem[]) => {
+  writeStoredCatalogItems(key, items);
+};
+
+export default function FavoritesContents() {
+  const [items, setItems] = useState<StoredCatalogItem[]>([]);
+
+  useEffect(() => {
+    const sync = () => setItems(readStoredCatalogItems(catalogStorageKeys.favorites));
+    sync();
+    window.addEventListener(catalogStorageEventName, sync);
+    window.addEventListener("storage", sync);
+
+    return () => {
+      window.removeEventListener(catalogStorageEventName, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  const removeItem = (id: string) => {
+    const next = items.filter((item) => item.id !== id);
+    setItems(next);
+    write(catalogStorageKeys.favorites, next);
+  };
+
+  const addToCart = (item: StoredCatalogItem) => {
+    const cart = readStoredCatalogItems(catalogStorageKeys.cart);
+    const next = cart.some((entry) => entry.id === item.id) ? cart : [...cart, item];
+    write(catalogStorageKeys.cart, next);
+  };
+
+  return (
+    <section className="cart-panel favorites-panel">
+      <div className="cart-panel__head">
+        <Heart size={22} aria-hidden="true" />
+        <h2>Избранные товары</h2>
+      </div>
+
+      {items.length > 0 ? (
+        <div className="cart-list">
+          {items.map((item) => (
+            <article key={item.id} className="cart-item">
+              <div>
+                <h3>
+                  <Link href={getProductPath(item)}>{item.name}</Link>
+                </h3>
+                <p>
+                  {item.brand} {item.model}, арт. {item.article}
+                </p>
+              </div>
+              <strong>{formatPrice(item.price)}</strong>
+              <button type="button" className="action-button" onClick={() => addToCart(item)}>
+                <ShoppingCart size={17} aria-hidden="true" />
+                В корзину
+              </button>
+              <button type="button" className="icon-action" onClick={() => removeItem(item.id)} aria-label="Удалить">
+                <Trash2 size={17} aria-hidden="true" />
+              </button>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="empty-state empty-state--inside">
+          <h3>Избранного пока нет</h3>
+          <p>Отмечайте позиции в каталоге, чтобы вернуться к ним перед заявкой.</p>
+          <Link href="/catalog">Перейти в каталог</Link>
+        </div>
+      )}
+    </section>
+  );
+}
